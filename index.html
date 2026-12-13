@@ -74,4 +74,17 @@ cv.onclick=ev=>{const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width
  for(const c of cats){const z=centres[c];if(Math.hypot(z.x-x,z.y-y)<.03){showCategory(c);return}}
  let best=null,bd=1e9;for(const n of nodes){const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;best=n}}
  if(best&&bd<.02)show(best.p.id)};
+</script><script>// Miniaturki bez GitHub Actions: części base64 rozpakowywane w przeglądarce.
+(async()=>{try{
+ const parts=await Promise.all([...Array(9).keys()].map(i=>fetch('assets/thumbs.tar.b64.part-0'+i).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()})));
+ const bin=atob(parts.join('').replace(/\s/g,''));const buf=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+ const dec=new TextDecoder(),urls={};let off=0;
+ while(off+512<=buf.length){const name=dec.decode(buf.subarray(off,off+100)).replace(/\0.*$/,'');
+  if(!name)break;const size=parseInt(dec.decode(buf.subarray(off+124,off+136)).trim()||'0',8);
+  if(name.endsWith('.jpg'))urls['thumbs/'+name.split('/').pop()]=URL.createObjectURL(new Blob([buf.subarray(off+512,off+512+size)],{type:'image/jpeg'}));
+  off+=512+Math.ceil(size/512)*512;}
+ POSTS.forEach(p=>{if(urls[p.thumb])p.thumb=urls[p.thumb];p.similar_top3.forEach(t=>{if(urls[t.thumb])t.thumb=urls[t.thumb]})});
+ renderList();
+}catch(e){console.warn('Miniaturki niedostępne',e)}})();
 </script></body></html>
