@@ -2,7 +2,7 @@
 <title>@burzawmozgu — baza wiedzy i graf</title>
 <style>body{font-family:system-ui,sans-serif;margin:0;background:#111;color:#eee}header{padding:14px 18px;background:#1b1b22}
 main{display:grid;grid-template-columns:1fr 460px;height:calc(100vh - 170px)}#graph{position:relative;overflow:hidden;background:#14141a}
-canvas{width:100%;height:100%;display:block;cursor:pointer}#side{overflow:auto;padding:16px;background:#17171e;border-left:1px solid #333}
+canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}#side{overflow:auto;padding:16px;background:#17171e;border-left:1px solid #333}
 input,select,button{padding:8px;border-radius:8px;border:1px solid #444;background:#222;color:#eee;margin:0 8px 8px 0;cursor:pointer}
 .chip{display:inline-block;background:#2b2b38;border:1px solid #444;border-radius:999px;padding:3px 11px;margin:2px;font-size:12px;cursor:pointer;color:#eee}
 .chip:hover{border-color:#8ab4ff}.chip.cat{background:#3a2c1c;border-color:#8a6a3b;font-weight:600}
@@ -11,10 +11,13 @@ a{color:#8ab4ff}iframe{width:100%;height:600px;border:0;background:#fff;border-r
 .card:hover{border-color:#8ab4ff}.card img{width:84px;height:104px;object-fit:cover;border-radius:8px;flex:none;background:#333}
 .sim{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sim .card{flex-direction:column}.sim .card img{width:100%;height:130px}
 .hero{width:100%;max-height:520px;object-fit:contain;background:#000;border-radius:12px}small{color:#aaa}
+#ctl{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px}#ctl button{width:38px;height:38px;margin:0;padding:0;font-size:20px;line-height:1;background:#222c}
+#legend{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px);display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;background:#14141acc;padding:6px 10px;border-radius:10px}.lg{cursor:pointer;white-space:nowrap}.lg:hover{text-decoration:underline}.lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+#hint{position:absolute;top:10px;left:10px;font-size:12px;color:#aaa;background:#14141acc;padding:4px 8px;border-radius:8px;pointer-events:none}
 @media(max-width:900px){main{grid-template-columns:1fr;height:auto}#graph{height:52vh}}</style></head>
 <body><header><h2 style="margin:0 0 8px">@burzawmozgu — baza wiedzy · 558 postów</h2>
 <input id="q" placeholder="Szukaj: słowo kluczowe, tytuł…"><select id="cat"><option value="">Wszystkie kategorie</option></select>
-<small>Graf: skupiska kategorii. Kliknij post, aby zobaczyć podgląd 1. slajdu, top 3 podobne z kategorii i embed. Kliknij plasterek kategorii, aby otworzyć listę całej grupy.</small></header>
+<small>Graf 3D: obracaj, przybliżaj i oddalaj. Kliknij kropkę, aby zobaczyć osadzony post i top 3 podobne. Kliknij plasterek kategorii (lub kolor w legendzie), aby otworzyć listę całej grupy.</small></header>
 <main><div id="graph"><canvas id="cv"></canvas></div><aside id="side"></aside></main>
 <footer style="padding:14px 18px;background:#1b1b22;color:#aaa;font-size:13px;line-height:1.5">Disclaimer: Wszystkie treści źródłowe prezentowane na tej stronie są własnością twórców kanału i marki Burza w mózgu (@burzawmozgu — Magdalena Owsiany i Tomek Kuźniar), którzy są ich autorami. Ta strona nie jest powiązana z marką Burza w mózgu ani przez nią autoryzowana. Służy wyłącznie statycznej analizie wiedzy publicznie udostępnianej na Instagramie, do celów edukacyjnych. Streszczenia są opracowaniem własnym, a prawa do oryginalnych treści należą do ich autorów — oryginały znajdziesz pod linkami do postów na Instagramie.</footer>
 <script>
@@ -38,42 +41,109 @@ function showCategory(c){sel.value=c;const list=POSTS.filter(p=>p.category_prima
  document.getElementById('side').scrollTop=0}
 function show(id){const p=byId[id];if(!p)return;
  document.getElementById('side').innerHTML=`<button onclick="renderList()">← Lista</button>
- <a href="${p.url}" target="_blank" rel="noopener"><img class="hero" src="${p.thumb}" alt="Podgląd pierwszego slajdu karuzeli"></a>
+ <iframe src="${p.embed_url}" allowfullscreen loading="lazy" title="Osadzony post Instagram"></iframe>
  <h3>${esc(p.title_pl)}</h3><small>${p.date.slice(0,10)} · ${typ(p)} · @${esc(p.author)} · ♥ ${p.likes} · komentarze ${p.comments}</small>
  <p><span class="chip cat" title="Pokaż wszystkie z tej kategorii" onclick="showCategory('${esc(p.category_primary)}')">${esc(p.category_primary)} ▸ lista grupy</span>
  ${p.categories_secondary.map(c=>'<span class="chip" onclick="showCategory(\''+esc(c)+'\')">'+esc(c)+'</span>').join('')}</p>
  <p>${esc(p.summary_pl)}</p><ul>${p.key_points_pl.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>
  <p>${p.keywords_pl.map(k=>'<span class="chip">'+esc(k)+'</span>').join('')}</p>
  <p><a href="${p.url}" target="_blank" rel="noopener">Otwórz oryginalny post ↗</a></p>
- <button onclick="document.getElementById('emb').innerHTML='<iframe src=\\'${p.embed_url}\\' allowfullscreen title=\\'Instagram embed\\'></iframe>'">Pokaż osadzony post (embed)</button>
- <div id="emb"></div>
  <h4>Podobne z kategorii „${esc(p.category_primary)}” — top 3</h4><div class="sim">
  ${p.similar_top3.map(t=>`<div class="card" onclick="show('${t.id}')"><img loading="lazy" src="${t.thumb}" alt="">
    <div><b>${esc(t.title_pl)}</b><br><small>${t.date.slice(0,10)}${t.shared.length?' · wspólne: '+esc(t.shared.join(', ')):''}</small></div></div>`).join('')}
  </div>`;
  document.getElementById('side').scrollTop=0}
 document.getElementById('q').oninput=renderList;sel.onchange=()=>{if(sel.value)showCategory(sel.value);else renderList()};renderList();
-// cluster graph: category centres on a circle, posts around their category
-const cv=document.getElementById('cv'),ctx=cv.getContext('2d');let W,H;
-function resize(){W=cv.width=cv.clientWidth*devicePixelRatio;H=cv.height=cv.clientHeight*devicePixelRatio;draw()}addEventListener('resize',resize);
-const centres={};cats.forEach((c,i)=>{const a=i/cats.length*Math.PI*2;centres[c]={x:.5+.36*Math.cos(a),y:.5+.36*Math.sin(a),label:c}});
+// graf 3D: obracanie (przeciągnięcie), zoom (kółko / szczypanie / przyciski), przesuwanie (Shift lub prawy przycisk)
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');let W,H;const DPR=()=>devicePixelRatio||1;
+const COL={};cats.forEach((c,i)=>COL[c]='hsl('+Math.round((i*150)%360)+','+(i%2?'85%':'70%')+','+(i%3==0?'58%':'66%')+')');
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const perCat={};POSTS.forEach(p=>{(perCat[p.category_primary]=perCat[p.category_primary]||[]).push(p)});
+const centres={};cats.forEach((c,i)=>{const k=i+.5,phi=Math.acos(1-2*k/cats.length),th=Math.PI*(1+Math.sqrt(5))*k;
+  centres[c]={x:.78*Math.sin(phi)*Math.cos(th),y:.78*Math.cos(phi),z:.78*Math.sin(phi)*Math.sin(th),label:c}});
 const nodes=[];
-for(const c of cats){const list=perCat[c]||[];list.forEach((p,i)=>{const a=i/Math.max(1,list.length)*Math.PI*2*3.7,r=.035+.11*Math.sqrt(i/Math.max(1,list.length));
- nodes.push({p,x:centres[c].x+r*Math.cos(a)*1.25,y:centres[c].y+r*Math.sin(a)})})}
-function draw(){if(!W)resize();ctx.clearRect(0,0,W,H);
- ctx.strokeStyle='rgba(138,180,255,.13)';ctx.lineWidth=1;
- const pos={};nodes.forEach(n=>pos[n.p.id]=n);
- for(const n of nodes)for(const t of n.p.similar_top3){const m=pos[t.id];if(m){ctx.beginPath();ctx.moveTo(n.x*W,n.y*H);ctx.lineTo(m.x*W,m.y*H);ctx.stroke()}}
- for(const n of nodes){ctx.fillStyle='#8ab4ff';ctx.beginPath();ctx.arc(n.x*W,n.y*H,3.2*devicePixelRatio,0,7);ctx.fill()}
- for(const c of cats){const z=centres[c];ctx.fillStyle='#ffb86b';ctx.beginPath();ctx.arc(z.x*W,z.y*H,7*devicePixelRatio,0,7);ctx.fill();
-  ctx.fillStyle='#eee';ctx.font='600 '+(11*devicePixelRatio)+'px system-ui';ctx.textAlign='center';
-  ctx.fillText(c+' ('+(perCat[c]||[]).length+')',z.x*W,z.y*H-12*devicePixelRatio)}}
+for(const c of cats){const list=perCat[c]||[],R=.06+.016*Math.sqrt(list.length);
+  list.forEach(p=>{const u=rnd()*2-1,t=rnd()*Math.PI*2,s=Math.sqrt(1-u*u),r=R*Math.cbrt(rnd());
+   nodes.push({p,c,x:centres[c].x+r*s*Math.cos(t),y:centres[c].y+r*u,z:centres[c].z+r*s*Math.sin(t)})})}
+const pos={};nodes.forEach(n=>pos[n.p.id]=n);
+const V={yaw:.6,pitch:-.35,zoom:1,px:0,py:0,auto:true};
+let sel_id=null,lastKey='',active=null;
+function refreshActive(){const key=document.getElementById('q').value+'|'+sel.value;if(key===lastKey)return;lastKey=key;
+  active=(document.getElementById('q').value||sel.value)?new Set(POSTS.filter(matches).map(p=>p.id)):null}
+function proj(x,y,z){const cy=Math.cos(V.yaw),sy=Math.sin(V.yaw),cp=Math.cos(V.pitch),sp=Math.sin(V.pitch);
+  let x1=x*cy+z*sy,z1=-x*sy+z*cy,y1=y*cp-z1*sp,z2=y*sp+z1*cp;
+  const f=3/(3-z2),b=Math.min(W,H)*.42*V.zoom*f;
+  return {x:W/2+V.px*DPR()+x1*b,y:H/2+V.py*DPR()+y1*b,z:z2,f}}
+let scene=[];
+function draw(){if(!W)resize();refreshActive();ctx.clearRect(0,0,W,H);const d=DPR();
+  const P=new Map();nodes.forEach(n=>P.set(n.p.id,proj(n.x,n.y,n.z)));
+  scene=[];
+  ctx.lineWidth=1*d;
+  for(const n of nodes){const a=P.get(n.p.id);if(active&&!active.has(n.p.id))continue;
+    for(const t of n.p.similar_top3){const m=pos[t.id];if(!m)continue;const b=P.get(t.id);
+      ctx.strokeStyle='rgba(160,190,255,'+(.04+.12*((a.f+b.f)/2-.7)).toFixed(3)+')';
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}
+  const items=[];
+  for(const n of nodes)items.push({k:'p',n,s:P.get(n.p.id),z:P.get(n.p.id).z});
+  for(const c of cats)items.push({k:'c',c,s:proj(centres[c].x,centres[c].y,centres[c].z),z:0});
+  items.forEach(i=>{if(i.k==='c')i.z=i.s.z});
+  items.sort((a,b)=>a.z-b.z);
+  for(const it of items){const s=it.s;
+    if(it.k==='p'){const dim=active&&!active.has(it.n.p.id),r=Math.max(1.5,3.2*V.zoom*s.f)*d,sel=it.n.p.id===sel_id;
+      ctx.globalAlpha=dim?.12:Math.min(1,.45+.4*s.f);ctx.fillStyle=COL[it.n.c];
+      ctx.beginPath();ctx.arc(s.x,s.y,sel?r*1.8:r,0,7);ctx.fill();
+      if(sel){ctx.globalAlpha=1;ctx.strokeStyle='#fff';ctx.lineWidth=2*d;ctx.stroke()}
+      ctx.globalAlpha=1;scene.push({k:'p',id:it.n.p.id,x:s.x,y:s.y,r,z:s.z})}
+    else{const r=Math.max(4,8*Math.min(V.zoom,2.2)*s.f)*d;
+      ctx.globalAlpha=1;ctx.fillStyle=COL[it.c];ctx.beginPath();ctx.arc(s.x,s.y,r,0,7);ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.5*d;ctx.stroke();
+      ctx.fillStyle='#fff';ctx.font='600 '+(Math.max(10,11*Math.min(V.zoom,1.8))*d)+'px system-ui';ctx.textAlign='center';
+      ctx.shadowColor='#000';ctx.shadowBlur=4*d;
+      ctx.fillText(it.c+' ('+(perCat[it.c]||[]).length+')',s.x,s.y-r-5*d);ctx.shadowBlur=0;
+      scene.push({k:'c',c:it.c,x:s.x,y:s.y,r:r+6*d,z:s.z})}}
+}
+function resize(){W=cv.width=cv.clientWidth*DPR();H=cv.height=cv.clientHeight*DPR();draw()}addEventListener('resize',resize);
+// legenda kolorów + przyciski
+const gbox=document.getElementById('graph');
+const leg=document.createElement('div');leg.id='legend';
+leg.innerHTML=cats.map(c=>'<span class="lg" data-c="'+esc(c)+'"><i style="background:'+COL[c]+'"></i>'+esc(c)+'</span>').join('');
+leg.onclick=e=>{const el=e.target.closest('.lg');if(el)showCategory(el.dataset.c)};gbox.appendChild(leg);
+const ctl=document.createElement('div');ctl.id='ctl';
+ctl.innerHTML='<button data-a="in" title="Przybliż">+</button><button data-a="out" title="Oddal">−</button><button data-a="reset" title="Resetuj widok">⟲</button><button data-a="auto" title="Automatyczny obrót">⟳</button>';
+ctl.onclick=e=>{const a=e.target.dataset.a;if(!a)return;
+  if(a==='in')V.zoom=Math.min(12,V.zoom*1.3);else if(a==='out')V.zoom=Math.max(.3,V.zoom/1.3);
+  else if(a==='reset'){V.yaw=.6;V.pitch=-.35;V.zoom=1;V.px=V.py=0}else V.auto=!V.auto;
+  e.stopPropagation();draw()};gbox.appendChild(ctl);
+const hint=document.createElement('div');hint.id='hint';hint.textContent='Przeciągnij: obrót · kółko / szczypanie: zoom · Shift lub prawy przycisk: przesuwanie';gbox.appendChild(hint);
+// interakcja
+const ptrs=new Map();let moved=0,pinch0=null,panMode=false;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  moved=0;panMode=e.shiftKey||e.button===2||e.button===1;V.auto=false;cv.style.cursor='grabbing';
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0={d:Math.hypot(a.x-b.x,a.y-b.y),z:V.zoom}}});
+cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p){hover(e);return}
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+  if(ptrs.size===2&&pinch0){const [a,b]=[...ptrs.values()];V.zoom=Math.max(.3,Math.min(12,pinch0.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch0.d))}
+  else if(panMode){V.px+=dx;V.py+=dy}
+  else{V.yaw+=dx*.008;V.pitch=Math.max(-1.55,Math.min(1.55,V.pitch+dy*.008))}
+  draw()});
+function hit(e){const r=cv.getBoundingClientRect(),d=DPR(),x=(e.clientX-r.left)*d,y=(e.clientY-r.top)*d;
+  let best=null,bz=-1e9;
+  for(const s of scene){const rad=Math.max(s.r+4*d,9*d);if(Math.hypot(s.x-x,s.y-y)<=rad){const zz=s.z+(s.k==='c'?.5:0);if(zz>bz){bz=zz;best=s}}}
+  return best}
+function hover(e){cv.style.cursor=hit(e)?'pointer':'grab'}
+function up(e){const had=ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=null;cv.style.cursor='grab';
+  if(had&&e.type==='pointerup'&&moved<6&&!panMode){const h=hit(e);
+    if(h){if(h.k==='c')showCategory(h.c);else{sel_id=h.id;show(h.id)}draw()}}}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();V.auto=false;
+  const r=cv.getBoundingClientRect(),mx=e.clientX-r.left-r.width/2,my=e.clientY-r.top-r.height/2;
+  const old=V.zoom,k=Math.exp(-e.deltaY*.0015);V.zoom=Math.max(.3,Math.min(12,old*k));const g=V.zoom/old;
+  V.px=mx-(mx-V.px)*g;V.py=my-(my-V.py)*g;draw()},{passive:false});
+// wyróżnienie wybranego punktu + auto-obrót
+const _show=show;show=function(id){sel_id=id;_show(id);draw()};
+let last=0;(function tick(t){if(document.getElementById('q').value+'|'+sel.value!==lastKey)draw();if(V.auto&&t-last>16){V.yaw+=.0025;last=t;draw()}requestAnimationFrame(tick)})(0);
 resize();
-cv.onclick=ev=>{const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;
- for(const c of cats){const z=centres[c];if(Math.hypot(z.x-x,z.y-y)<.03){showCategory(c);return}}
- let best=null,bd=1e9;for(const n of nodes){const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;best=n}}
- if(best&&bd<.02)show(best.p.id)};
 </script><script>// Miniaturki bez GitHub Actions: części base64 rozpakowywane w przeglądarce.
 (async()=>{try{
  const parts=await Promise.all([...Array(9).keys()].map(i=>fetch('assets/thumbs.tar.b64.part-0'+i).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()})));
